@@ -23,5 +23,3 @@ class Splat():
     def punish(self):
         self.opacity = max(0.0, float(self.opacity - 0.1))
     
-
-    

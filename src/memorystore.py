@@ -1,6 +1,6 @@
 from typing import List, Dict, Any
 import math
-from splat import Splat
+from src.splat import Splat
 class MemoryStore():
     def __init__(self):
         self.splats = []
@@ -24,36 +24,37 @@ class MemoryStore():
             self.splats.pop(index)
 
     def retrieve(self, query: List[float]):
-        best_value, best_splat = float('-inf'), None
         if not self.splats:
             return None, None, None
+
+        best_value, best_splat = float('-inf'), None
         for splat in self.splats:
             s = splat.score(query)
             if s > best_value:
                 best_value = s
                 best_splat = splat
-        self.last_retrieved = best_splat.memory_id
-        if not best_splat:
+
+        if best_splat is None:
             return None, None, None
+
+        self.last_retrieved = best_splat.memory_id
         return best_splat.memory_id, best_value, best_splat.metadata
 
     def update_last(self, feedback: bool):
         if self.last_retrieved == -1:
             return
+
         matching_splat = None
         for splat in self.splats:
             if splat.memory_id == self.last_retrieved:
                 matching_splat = splat
                 break
-        if matching_splat is None: 
+        if matching_splat is None:
             return
-        elif feedback:
+
+        if feedback:
             matching_splat.reward()
         else:
             matching_splat.punish()
-            
 
-    
-
-
-        
+        self.last_retrieved = -1

@@ -1,0 +1,26 @@
+# ===== Python bytecode =====
+__pycache__/
+*.py[cod]
+
+# ===== Pytest =====
+.pytest_cache/
+
+# ===== Virtual environments =====
+venv/
+.venv/
+env/
+
+# ===== OS / editor junk =====
+.DS_Store
+.idea/
+.vscode/
+
+# ===== Build artifacts =====
+build/
+dist/
+*.egg-info/
+
+# ===== Logs / plots (optional) =====
+*.log
+*.png
+*.pdf
