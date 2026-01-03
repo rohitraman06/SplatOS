@@ -1,63 +1,59 @@
+# demo/contours_only.py
 from src.memorystore import MemoryStore
 import matplotlib.pyplot as plt
-import random
+import numpy as np
+
+
+def ellipse_from_precision(Lambda, c=1.0, num=300):
+    """
+    Returns points on the contour x^T Lambda x = c
+    """
+    Sigma = np.linalg.inv(Lambda)
+    vals, vecs = np.linalg.eigh(Sigma)
+
+    axes = np.sqrt(c * np.maximum(vals, 1e-12))
+    theta = np.linspace(0, 2 * np.pi, num)
+
+    circle = np.vstack([np.cos(theta), np.sin(theta)])
+    ellipse = vecs @ (axes[:, None] * circle)
+    return ellipse.T
+
 
 if __name__ == "__main__":
-    T = 100
-    QUERY = [0.0, 0.0]
+    T = 40
+    QUERY = np.array([5.0, 5.0])
+    CENTER = np.array([0.0, 0.0])
 
     memory = MemoryStore()
     cov = [[1.0, 0.0], [0.0, 1.0]]
-    memory.add_splat([0.0, 0.0], cov, 0.5, {"solution": "F1"})
-    memory.add_splat([0.0, 0.0], cov, 0.5, {"solution": "F2"})
+    memory.add_splat(CENTER.tolist(), cov, 0.8, {"solution": "F1"})
 
-    timestamp = list(range(T))
-    f1 = []
-    f2 = []
-    called = []
-    bool_values = []
+    # timesteps at which we snapshot the contour
+    snapshot_steps = [0, 1, 2, 5, 10, 20, 39]
+    contours = []
 
-    for i in range(T):
-        memory_id, best_value, metadata = memory.retrieve(QUERY)
-        if memory_id is None:
-            break
+    for t in range(T):
+        memory.retrieve(QUERY.tolist())
+        memory.update_last(False)  # always punish
 
-        called.append(metadata["solution"])
+        if t in snapshot_steps:
+            splat = list(memory.splats.values())[0]
 
-        for splat in memory.splats:
-            if splat.metadata["solution"] == "F1":
-                f1.append(splat.opacity)
-            else:
-                f2.append(splat.opacity)
+            Lambda = np.array(splat.covariance_inverse)
+            pts = ellipse_from_precision(Lambda, c=1.0)
+            contours.append((t, pts))
 
-        condition = random.choice([True, False])
-        memory.update_last(condition)
-        bool_values.append(condition)
+    # ---- plot only contours ----
+    plt.figure(figsize=(6, 6))
+    plt.scatter(*QUERY, marker="x", s=80, label="Query")
+    plt.scatter(*CENTER, marker="o", s=60, label="Center")
 
-    called_numeric = [0 if c == "F1" else 1 for c in called]
-    feedback_numeric = [1 if b else 0 for b in bool_values]
+    for t, pts in contours:
+        plt.plot(pts[:, 0], pts[:, 1], label=f"t={t}")
 
-    fig, (ax1, ax2, ax3) = plt.subplots(3, 1, sharex=True)
-
-    # Opacity plot
-    ax1.plot(timestamp[:len(f1)], f1, label="F1 opacity")
-    ax1.plot(timestamp[:len(f2)], f2, label="F2 opacity")
-    ax1.set_ylabel("Opacity")
-    ax1.legend()
-    ax1.set_title("Opacity evolution, chosen action, and feedback")
-
-    # Chosen action plot
-    ax2.step(timestamp[:len(called_numeric)], called_numeric, where="post")
-    ax2.set_yticks([0, 1])
-    ax2.set_yticklabels(["F1", "F2"])
-    ax2.set_ylabel("Chosen solution")
-
-    # Feedback plot
-    ax3.step(timestamp[:len(feedback_numeric)], feedback_numeric, where="post")
-    ax3.set_yticks([0, 1])
-    ax3.set_yticklabels(["False", "True"])
-    ax3.set_xlabel("Timestamp")
-    ax3.set_ylabel("Feedback")
-
+    plt.gca().set_aspect("equal", adjustable="box")
+    plt.xlabel("x")
+    plt.ylabel("y")
+    plt.title("Gaussian Splat Contours Shrinking Over Time")
+    plt.legend()
     plt.show()
-

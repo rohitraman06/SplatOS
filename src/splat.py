@@ -20,6 +20,21 @@ class Splat():
     def reward(self):
         self.opacity = min(1.0, float(self.opacity + 0.1))
 
-    def punish(self):
-        self.opacity = max(0.0, float(self.opacity - 0.1))
+    def punish(self, query: List[float], lr: float = 0.1, opacity_step: float = 0.1, max_trace: float = 200.0):
+        d = np.array(query, dtype=float) - np.array(self.center, dtype=float)
+        norm = np.linalg.norm(d)
+
+        if norm < 1e-6:
+            self.opacity = max(0.0, self.opacity - float(opacity_step))
+            return
+
+        u = d / norm
+        self.covariance_inverse = self.covariance_inverse + float(lr) * np.outer(u, u)
+
+        tr = float(np.trace(self.covariance_inverse))
+        if tr > max_trace:
+            self.covariance_inverse *= (max_trace / tr)
+
+        self.opacity = max(0.0, self.opacity - float(opacity_step))
+
     
